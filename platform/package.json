@@ -21,6 +21,7 @@
     "agents:tick": "tsx scripts/tick.ts",
     "agents:run": "tsx scripts/tick.ts --loop",
     "agents:status": "tsx scripts/tick.ts --status",
+    "agents:purge": "tsx scripts/purge.ts",
     "test:agents": "tsx scripts/ops-test.ts",
     "test:security": "tsx scripts/security-test.ts",
     "test": "tsx scripts/regression.ts",

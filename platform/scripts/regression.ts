@@ -111,6 +111,13 @@ const SUITES: Suite[] = [
     description: "Throttling, auth, PII exposure, consent evidence, headers",
   },
   {
+    name: "Retention",
+    script: "scripts/retention-test.ts",
+    needsServer: false,
+    slow: false,
+    description: "Purge destroys personal data, keeps CASL and CRA proof, watchdog notices credential attacks",
+  },
+  {
     name: "Operations agents",
     script: "scripts/ops-test.ts",
     needsServer: false,

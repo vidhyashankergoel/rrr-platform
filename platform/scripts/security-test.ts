@@ -63,6 +63,18 @@ const adminGet = adminSrc.slice(adminSrc.indexOf("export async function GET"), a
 check("admin GET is throttled before the token is checked", adminGet.includes("rateLimit("));
 check("admin GET throttles before authorizing", adminGet.indexOf("rateLimit(") < adminGet.indexOf("authorized("));
 check("failed admin logins are recorded", adminSrc.includes("admin.auth.failed"));
+check("admin auth source is hashed, not stored raw", adminSrc.includes("hashIp(clientKey(req))"));
+check(
+  "raw client IP is never written to the audit trail",
+  !adminSrc.includes("subject: clientKey(req)"),
+  "an IP address is personal information under PIPEDA",
+);
+check("successful admin logins are recorded too", adminSrc.includes("admin.auth.ok"));
+check(
+  "the decision path records failed logins as well as the read path",
+  adminSrc.split("admin.auth.failed").length - 1 >= 2,
+  "POST returned 401 without auditing",
+);
 
 // ===========================================================================
 heading("Authentication");

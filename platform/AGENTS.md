@@ -10,6 +10,7 @@ Postgres in production. Deployed on Vercel from `main`.
     npm run test -- --fast  skips the browser and load suites (~12s)
     npm run agents:status   which operations agents are configured
     npm run presence:check  is the live site still healthy
+    npm run agents:purge    what is past its retention date (dry run)
 
 `npm run test` is the definition of done. It runs typecheck first, then every
 suite, and prints one summary. A change is not finished because it compiles.
@@ -40,6 +41,7 @@ All three happened. Run `npm run test:attribution` after touching anything in
 | `scripts/attribution-test.ts` | Client identity in any published surface, including slugs |
 | `scripts/page-quality-test.ts` | Heading-level skips, missing/duplicate meta, missing alt |
 | `scripts/security-test.ts` | Unthrottled endpoints, consent defaults, the admin surface |
+| `scripts/retention-test.ts` | Personal data outliving its retention date, and the purge destroying proof it must keep |
 
 When a gate blocks something, the gate is usually right. Fix the content, not
 the gate. If a gate is genuinely wrong, say so and fix it deliberately — two of
@@ -60,6 +62,17 @@ self-referencing canonical — `security-test.ts` asserts both sets match.
 **Never put `alternates.canonical` in the root layout.** Every page inherits
 it and declares itself a duplicate of the homepage.
 
+**Deleting a Lead does not delete their personal data.** Almost every relation
+to `Lead` is `onDelete: SetNull`, not `Cascade`, so the sent emails, drafted
+documents, approval payloads and agent-run inputs survive with `leadId` set to
+null — still personal data, now detached from the person, which makes a
+deletion request harder to answer than before. `src/lib/retention.ts` is the
+policy that resolves this: destroy the content, keep the proof. Two obligations
+pull opposite ways — PIPEDA Principle 5 says destroy, CASL s.13 and the CRA's
+six-year rule say keep — so an expired lead's email body and address are erased
+while the row proving a transactional message was sent remains, and a *signed*
+document is exempt entirely.
+
 ## Where things are
 
     src/app/              pages; each has its own metadata + canonical
@@ -74,6 +87,8 @@ it and declares itself a duplicate of the homepage.
 - No fabricated testimonials, follower counts or ratings — Competition Act.
 - No commercial email until `CASL_MAILING_ADDRESS` is set.
 - No scraping LinkedIn. Paste is the supported path.
+- Retention is enforced by `npm run agents:purge`. The `purgeAfter` column only
+  records when a record is due; for two years nothing acted on it.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

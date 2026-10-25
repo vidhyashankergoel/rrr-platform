@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { db, audit } from "@/lib/db";
+import { db, audit, hashIp } from "@/lib/db";
 import { send } from "@/lib/mailer";
 import { rateLimit, clientKey } from "@/lib/ratelimit";
 
@@ -49,11 +49,40 @@ export async function GET(req: Request) {
 
   const who = authorized(req);
   if (!who) {
-    // Record failures: repeated 401s from one address is what a credential
+    // Record failures: repeated 401s from one source is what a credential
     // attack looks like, and without this there is no way to notice one.
-    await audit({ actor: "unknown", action: "admin.auth.failed", subject: clientKey(req) });
+    //
+    // The source is hashed rather than stored. `clientKey` returns a raw IP
+    // address, which is personal information under PIPEDA, and counting
+    // attempts or grouping them by origin needs a stable identifier, not the
+    // address itself. The consent paths already hash; this one did not, so it
+    // was the only place the product kept raw addresses indefinitely.
+    await audit({
+      actor: "unknown",
+      action: "admin.auth.failed",
+      subject: (await hashIp(clientKey(req))) ?? "unidentified",
+    });
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+
+  // Record successes too, deduplicated to one row per source per hour.
+  //
+  // Auditing only failures cannot answer the question that actually matters
+  // after a run of them: did any attempt then succeed? Without this, a
+  // credential attack and an operator who mistyped their token four times
+  // leave an identical trail. The console is polled, so a row per request
+  // would bury the signal this exists to provide.
+  const source = (await hashIp(clientKey(req))) ?? "unidentified";
+  const alreadyNoted = await db.auditEvent.findFirst({
+    where: {
+      action: "admin.auth.ok",
+      subject: source,
+      createdAt: { gte: new Date(Date.now() - 60 * 60 * 1000)
+ },
+    },
+    select: { id: true },
+  });
+  if (!alreadyNoted) await audit({ actor: who, action: "admin.auth.ok", subject: source });
 
   const [pending, leads, stats] = await Promise.all([
     db.approval.findMany({
@@ -107,7 +136,17 @@ const Decision = z.object({
 
 export async function POST(req: Request) {
   const who = authorized(req);
-  if (!who) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!who) {
+    // The decision path was returning 401 without recording anything, so a
+    // credential attack aimed at approving its own proposals left no trace
+    // while the read path recorded every attempt. Same gate, same evidence.
+    await audit({
+      actor: "unknown",
+      action: "admin.auth.failed",
+      subject: (await hashIp(clientKey(req))) ?? "unidentified",
+    });
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
 
   const limit = rateLimit(`admin:${clientKey(req)}`, 60, 60_000);
   if (!limit.ok) return NextResponse.json({ error: "Slow down." }, { status: 429 });

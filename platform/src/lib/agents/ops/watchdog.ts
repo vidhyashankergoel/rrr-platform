@@ -195,6 +195,31 @@ export async function inspect(ctx: OpsContext): Promise<Finding[]> {
     });
   }
 
+  // --- Credential attacks -------------------------------------------------
+  // The admin route records every failed login so that a credential attack
+  // can be noticed. Nothing was doing the noticing, which made the recording
+  // decorative. This closes that loop.
+  const authFailures = await ctx.db.auditEvent.count({
+    where: { action: "admin.auth.failed", createdAt: { gte: hoursAgo(24) } },
+  });
+  if (authFailures >= 10) {
+    const succeeded = await ctx.db.auditEvent.count({
+      where: { action: "admin.auth.ok", createdAt: { gte: hoursAgo(24) } },
+    });
+    findings.push({
+      severity: succeeded > 0 ? "critical" : "warning",
+      what:
+        `${authFailures} failed admin login(s) in the last 24 hours` +
+        (succeeded > 0 ? ", followed by a successful one." : "."),
+      why:
+        succeeded > 0
+          ? "A run of failures followed by a success is what a guessed token looks like. The admin token is the only gate on the customer list."
+          : "Repeated failures are usually an operator mistyping a token, but they are also what the first stage of a credential attack looks like.",
+      fix: succeeded > 0 ? "Rotate ADMIN_TOKEN now, then review recent approval decisions." : "Confirm the attempts were yours.",
+      count: authFailures,
+    });
+  }
+
   // --- Retention (PIPEDA Principle 5) ------------------------------------
   const duePurge = await ctx.db.lead.count({ where: { purgeAfter: { lt: ctx.now } } });
   if (duePurge > 0) {
