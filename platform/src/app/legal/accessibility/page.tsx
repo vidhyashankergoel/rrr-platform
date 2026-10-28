@@ -115,12 +115,6 @@ export default function AccessibilityPage() {
             organization of any size, a compliance exposure.
           </p>
 
-          <hr />
-          <p style={{ fontSize: ".85rem", color: "var(--text-3)" }}>
-            This statement was prepared on 18 September 2026 using the W3C Web Accessibility Initiative
-            format, and reflects self-assessment plus automated testing. It will be updated when the
-            assistive technology audit is complete.
-          </p>
         </div>
       </section>
     </>

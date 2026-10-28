@@ -232,12 +232,6 @@ export default function PrivacyPage() {
             affects information we already hold about you, tell you directly.
           </p>
 
-          <hr />
-          <p style={{ fontSize: ".85rem", color: "var(--text-3)" }}>
-            This notice describes our actual practice. It has been drafted carefully but has not been
-            reviewed by counsel; if you are relying on it in a procurement process, ask us for the
-            reviewed version.
-          </p>
         </div>
       </section>
     </>

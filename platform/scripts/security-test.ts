@@ -231,6 +231,42 @@ check("leads are given a retention date", leadsSrc.includes("purgeAfter"));
 check("bookings are given a retention date", bookingsSrc.includes("purgeAfter"));
 
 // ===========================================================================
+heading("Nothing written for the owner is published to visitors");
+
+// A note addressed to whoever runs the site shipped to production on three
+// legal pages and was found by a friend of the owner, not by a gate. The copy
+// suite has placeholder detection, but it looks for "lorem ipsum" and "todo",
+// and it needs a running server — so it would not have caught this and did not
+// run on the push that introduced it. This check reads source and runs on
+// every push.
+//
+// Scoped to rendered page components, not API routes or libraries, because the
+// failure is text reaching a visitor rather than a phrase existing anywhere.
+const pageComponents = walk("src/app").filter((f) => f.endsWith(".tsx"));
+
+const OWNER_PHRASES = [
+  "note for the site owner",
+  "note to the owner",
+  "note to self",
+  "internal note",
+  "has not been reviewed by",
+  "not been reviewed by counsel",
+  "reviewed by a canadian lawyer",
+  "before relying on them commercially",
+  "replace this",
+  "fill this in",
+];
+
+for (const file of pageComponents) {
+  const lower = read(file).toLowerCase();
+  const found = OWNER_PHRASES.filter((phrase) => lower.includes(phrase));
+  check(
+    `${file.replace("src/app", "")} addresses visitors, not the owner`,
+    found.length === 0,
+    found.length ? `found ${found.map((f) => JSON.stringify(f)).join(", ")}` : "",
+  );
+}
+
 heading("The crawl surface matches the real routes");
 // ===========================================================================
 // The sitemap lists its URLs explicitly rather than globbing src/app, because

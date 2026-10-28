@@ -163,16 +163,6 @@ export default function TermsPage() {
             <a href={`tel:${company.phoneHref}`}>{company.phone}</a>
           </p>
 
-          <hr />
-          <div className="card" style={{ borderLeft: "4px solid var(--warn)" }}>
-            <p style={{ marginBottom: 0, fontSize: ".9rem" }}>
-              <strong style={{ color: "var(--text)" }}>Note for the site owner:</strong> these terms are
-              a careful, conventional starting point but have not been reviewed by a Canadian lawyer.
-              Have counsel review them — particularly the limitation of liability and governing law
-              clauses — before relying on them commercially. The cost of that review is small next to
-              the cost of an unenforceable limitation clause.
-            </p>
-          </div>
         </div>
       </section>
     </>
