@@ -19,14 +19,26 @@ working and nobody notices until somebody else does.
 | `Conversation` / `Message` | The full chat transcript | With the lead |
 | `Booking` | Name, email, phone, what they want to discuss | 1 year |
 | `InboundMail` | Sender, subject, first ~400 characters | 1 year |
-| `EmailMessage` | Everything we sent them | With the lead |
+| `EmailMessage` | Everything we sent them | Content erased with the lead, send record kept |
 
-Every one carries a `purgeAfter` date set at creation. That is what makes
-PIPEDA Principle 5 enforceable rather than aspirational — and the watchdog
-raises records past their date rather than letting them sit.
+Every one carries a `purgeAfter` date set at creation, the watchdog raises
+records past their date, and `npm run agents:purge` destroys them. All three
+are needed: for most of this project's life the dates were set and counted but
+never acted on, which is a record of knowing rather than a control.
 
-**Deliberately not stored:** raw IP addresses, full inbound message bodies
-(the mailbox remains the record), payment details of any kind.
+The purge cannot simply delete an expired lead. Almost every relation to
+`Lead` is `onDelete: SetNull`, so deleting one would leave the email bodies,
+documents and drafted replies behind with only the link removed — personal
+data outliving the person's record, and harder to find afterwards than before.
+So it destroys the content and keeps only the proof. The row showing a
+transactional message was sent survives with its recipient and body erased,
+because CASL s.13 puts the burden of proving a message was lawful on us. A
+signed document is kept in full, because records supporting a transaction must
+be kept six years.
+
+**Not stored:** raw IP addresses — consent evidence and the admin audit trail
+both keep a salted one-way digest instead — full inbound message bodies (the
+mailbox remains the record), and payment details of any kind.
 
 ---
 
@@ -177,6 +189,11 @@ In order:
 4. Move rate limiting to Redis if the console will be on a serverless host.
 5. `CASL_MAILING_ADDRESS` — required in every commercial message.
 6. Write the breach procedure.
+7. Redact 21 historical audit rows in production. Until 2026-10-25 the admin
+   authentication path stored the raw client IP rather than a digest, so rows
+   recorded between 30 September and 3 October hold two distinct addresses.
+   New rows are hashed; these predate the fix and are listed here rather than
+   left to contradict the claim above. They age out on their own at 90 days.
 
 ---
 
